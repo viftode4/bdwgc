@@ -13,11 +13,15 @@ jobs:
           set -u +e
           git clone --depth 1 https://github.com/bdwgc/bdwgc src
           cd src && git log -1 --format='commit %H %ci' && cd ..
-          if [ "${ANNOTATE:-1}" = 1 ]; then
+          if [ "${ANNOTATE:-0}" = 1 ]; then
             perl -0pi -e 's/^/#ifdef __SANITIZE_THREAD__\n#include <sanitizer\/tsan_interface.h>\nstatic char uffd_sync_addr;\n#endif\n/' src/os_dep.c
             perl -0pi -e 's/(      uffdwp_write_protect\(fd, h, GC_page_size, TRUE\);\n)/$1#ifdef __SANITIZE_THREAD__\n      __tsan_release(&uffd_sync_addr);\n#endif\n/' src/os_dep.c
             perl -0pi -e 's/(GC_read_dirty\(GC_bool output_unneeded\)\n\{\n)/$1#ifdef __SANITIZE_THREAD__\n  __tsan_acquire(&uffd_sync_addr);\n#endif\n/' src/os_dep.c
             grep -c "uffd_sync_addr" src/os_dep.c
+          fi
+          if [ "${LOCKTEST:-1}" = 1 ]; then
+            perl -0pi -e 's/(    if \(!output_unneeded\)\n      BCOPY\(CAST_AWAY_VOLATILE_PVOID\(GC_dirty_pages\), GC_grungy_pages,\n            sizeof\(GC_dirty_pages\)\);\n    BZERO\(CAST_AWAY_VOLATILE_PVOID\(GC_dirty_pages\), sizeof\(GC_dirty_pages\)\);\n)/    GC_acquire_dirty_lock();\n$1    GC_release_dirty_lock();\n/' src/os_dep.c
+            grep -c "GC_acquire_dirty_lock();" src/os_dep.c
           fi
           cmake -S src -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_FLAGS="-fsanitize=thread -g -O1" \
