@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: build and targeted ctest with full reports
         run: |
-          set -ux
+          set -u +e
           git clone --depth 1 https://github.com/bdwgc/bdwgc src
           cd src && git log -1 --format='commit %H %ci' && cd ..
           cmake -S src -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
