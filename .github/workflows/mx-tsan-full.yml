@@ -7,6 +7,9 @@ jobs:
   tsan:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      NOLOCKFREE: "1"
+      LOCKTEST: "1"
     steps:
       - name: build and targeted ctest with full reports
         run: |
@@ -23,8 +26,10 @@ jobs:
             perl -0pi -e 's/(    if \(!output_unneeded\)\n      BCOPY\(CAST_AWAY_VOLATILE_PVOID\(GC_dirty_pages\), GC_grungy_pages,\n            sizeof\(GC_dirty_pages\)\);\n    BZERO\(CAST_AWAY_VOLATILE_PVOID\(GC_dirty_pages\), sizeof\(GC_dirty_pages\)\);\n)/    GC_acquire_dirty_lock();\n$1    GC_release_dirty_lock();\n/' src/os_dep.c
             grep -c "GC_acquire_dirty_lock();" src/os_dep.c
           fi
+          NLF=""; if [ "${NOLOCKFREE:-0}" = 1 ]; then NLF="-DNO_LOCKFREE_AO_OR"; fi
+          echo "NLF=$NLF"
           cmake -S src -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_C_FLAGS="-fsanitize=thread -g -O1" \
+            -DCMAKE_C_FLAGS="-fsanitize=thread -g -O1 $NLF" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=thread" \
             -Denable_threads=ON -Dbuild_tests=ON > cmake.log 2>&1 || { tail -20 cmake.log; exit 3; }
