@@ -10,7 +10,7 @@ jobs:
     steps:
       - name: build and targeted ctest with full reports
         run: |
-          set -u
+          set -ux
           git clone --depth 1 https://github.com/bdwgc/bdwgc src
           cd src && git log -1 --format='commit %H %ci' && cd ..
           cmake -S src -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -19,11 +19,12 @@ jobs:
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=thread" \
             -Denable_threads=ON -Dbuild_tests=ON > cmake.log 2>&1 || { tail -20 cmake.log; exit 3; }
           cmake --build build -j4 > build.log 2>&1 || { tail -20 build.log; exit 4; }
-          mkdir -p tsanlogs
+          echo "build rc ok"; tail -3 build.log; mkdir -p tsanlogs
           for run in 1 2 3; do
             (cd build && TSAN_OPTIONS="log_path=../tsanlogs/r${run}" ctest -j4 --output-on-failure --timeout 300 -R 'typedtest|staticrootstest|disclaimtest|weakmaptest' > ../tsanlogs/ctest$run.txt 2>&1; echo "ctest run $run rc=$?")
           done
           echo "runs_with_reports=$(grep -l 'WARNING: ThreadSanitizer' tsanlogs/* 2>/dev/null | wc -l)"
+          ls -la tsanlogs; cat tsanlogs/ctest*.txt | tail -n 30
           echo "=== FIRST FULL REPORT PER DISTINCT SUMMARY ==="
           for f in tsanlogs/r*; do awk '/WARNING: ThreadSanitizer/{p=1;n=0} p{print; n++} n>=60{p=0}' "$f"; done | awk '!seen[$0]++' | head -700
       - uses: actions/upload-artifact@v4
@@ -31,6 +32,6 @@ jobs:
         with:
           name: tsanlogs
           path: |
-            src/../tsanlogs
+            tsanlogs
             build/Testing
           if-no-files-found: warn
