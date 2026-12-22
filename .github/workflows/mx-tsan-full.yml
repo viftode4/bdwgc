@@ -1,5 +1,8 @@
 name: mx-tsan-full
-on: workflow_dispatch
+on:
+  push:
+    branches: [mx-tsan-full-1797960923]
+  workflow_dispatch:
 jobs:
   tsan:
     runs-on: ubuntu-24.04
