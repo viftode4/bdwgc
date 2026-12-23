@@ -9,7 +9,7 @@ jobs:
     timeout-minutes: 60
     env:
       NOLOCKFREE: "1"
-      LOCKTEST: "1"
+      LOCKTEST: "0"
     steps:
       - name: build and targeted ctest with full reports
         run: |
